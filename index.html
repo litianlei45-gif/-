@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圣约编年史：全篇圣经战棋 (Chronicles of the Covenant)</title>
+<style>
+  :root {
+    --bg-dark: #14110f;
+    --panel-bg: #221c18;
+    --gold: #d4af37;
+    --gold-light: #f3e5ab;
+    --crimson: #8b1e1e;
+    --holy-blue: #2b5b84;
+    --text-main: #ede0d4;
+    --tile-size: 64px;
+  }
+
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: "Georgia", "Noto Serif SC", "SimSun", serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  header {
+    width: 100%;
+    background: linear-gradient(180deg, #2c221b 0%, #14110f 100%);
+    border-bottom: 2px solid var(--gold);
+    padding: 12px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  header h1 {
+    margin: 0;
+    font-size: 1.5rem;
+    color: var(--gold);
+    letter-spacing: 2px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+  }
+
+  .stage-selector {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    background: #332922;
+    color: var(--gold-light);
+    border: 1px solid var(--gold);
+    padding: 6px 12px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+  }
+
+  button:hover:not(:disabled) {
+    background: var(--gold);
+    color: #14110f;
+    font-weight: bold;
+  }
+
+  button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  button.active-stage {
+    background: var(--gold);
+    color: #14110f;
+    font-weight: bold;
+  }
+
+  .main-container {
+    display: flex;
+    gap: 20px;
+    padding: 20px;
+    max-width: 1200px;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  /* 战场棋盘 */
+  .board-wrapper {
+    position: relative;
+    border: 4px solid var(--gold);
+    box-shadow: 0 0 25px rgba(212, 175, 55, 0.2);
+    background: #1e1915;
+  }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, var(--tile-size));
+    grid-template-rows: repeat(8, var(--tile-size));
+  }
+
+  .tile {
+    width: var(--tile-size);
+    height: var(--tile-size);
+    border: 1px solid rgba(212, 175, 55, 0.15);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    cursor: pointer;
+    font-size: 2REM;
+    过渡: background 0.15s;
+  }
+
+  /* 地形样式 */
+  .terrain-plain { background-color: #3a3228; }
+  .terrain-sand { background-color: #6e5a38; }
+  .terrain-water { background-color: #1d4466; }
+  .terrain-rock { background-color: #4a4845; }
+  .terrain-holy { background-color: #4f4628; box-shadow: inset 0 0 12px rgba(212,175,55,0.4); }
+
+  /* 高亮提示 */
+  .tile.move-range {
+    background-color: rgba(43, 91, 132, 0.65) !important;
+    box-shadow: inset 0 0 8px #66b2ff;
+  }
+  .tile.attack-range {
+    background-color: rgba(168, 32, 32, 0.65) !important;
+    box-shadow: inset 0 0 8px #ff6666;
+  }
+  .tile.miracle-range {
+    background-color: rgba(212, 175, 55, 0.65) !important;
+    box-shadow: inset 0 0 10px #fff3b0;
+  }
+  .tile.selected {
+    outline: 3px solid #fff;
+    z-index: 2;
+  }
+
+  /* 单位样式 */
+  .unit {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    transition: transform 0.2s;
+  }
+
+  .unit.播放器 {
+    background: radial-gradient(circle, #2c5e8a 0%, #163047 100%);
+    border: 2px solid #8cc8ff;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.6);
+  }
+
+  .unit.enemy {
+    background: radial-gradient(circle, #8a2c2c 0%, #471616 100%);
+    border: 2px solid #ff8c8c;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.6);
+  }
+
+  .unit.acted {
+    filter: grayscale(80%) brightness(0.6);
+  }
+
+  .unit-icon { font-size: 1.5REM; line-height: 1; }
+  .hp-bar {
+    position: absolute;
+    bottom: -4px;
+    width: 44px;
+    height: 5px;
+    background: #111;
+    border: 1px solid #000;
+  }
+  .hp-fill {
+    height: 100%;
+    background: #4caf50;
+    过渡: width 0.2s;
+  }
+  .unit.enemy .hp-fill { background: #f44336; }
+
+  /* 侧边栏信息面板 */
+  .侧板 {
+    width: 340px;
+    background: var(--panel-bg);
+    border: 2px solid var(--gold);
+    padding: 16px;
+    display: flex;
+    挠曲方向: column;
+    gap: 14px;
+  }
+
+  .status-box {
+    background: #181310;
+    border: 1px solid #4a3b31;
+    padding: 10px;
+  }
+
+  .status-row {
+    display: flex;
+    justify-content: 间距;
+    margin-bottom: 6px;
+    font-size: 0.95REM;
+  }
+
+  .faith-text { 颜色: #ffd700; font-weight: bold; }
+
+  .奇迹表 {
+    display: flex;
+    挠曲方向: column;
+    gap: 6px;
+  }
+
+  .miracle-btn {
+    text-align: left;
+    display: flex;
+    justify-content: 间距;
+    align-items: center;
+    padding: 8px;
+  }
+
+  .log-box {
+    flex: 1;
+    min-height: 160px;
+    max-height: 220px;
+    overflow-y: auto;
+    background: #120e0c;
+    border: 1px solid #3d3028;
+    padding: 8px;
+    font-size: 0.85REM;
+    line-height: 1.4;
+  }
+
+  .log-entry { margin-bottom: 4px; border-bottom: 1px dashed #2b221c; padding-bottom: 2px; }
+  .log-holy { 颜色: var(--gold); }
+  .log-dmg { 颜色: #ff7b7b; }
+  .log-heal { 颜色: #7bff9c; }
+
+  .chapter-desc {
+    font-size: 0.85REM;
+    颜色: #c9b9a6;
+    font-style: italic;
+    line-height: 1.4;
+  }
+</风格>
+</head>
+<body>
+
+<header>
+  <h1>📜 圣约编年史 · 全篇圣经战棋</h1>
+  <其他 班级="stage-selector" id="stageSelector"></其他>
+</header>
+
+<其他 班级="main-container">
+  <其他 班级="board-wrapper">
+    <其他 id="board"></其他>
+  </其他>
+
+  <其他 班级="side-panel">
+    <其他 班级="status-box">
+      <其他 班级="status-row">
+        <span id="stageTitle" 风格="颜色:var(--gold); font-weight:bold;">第一章</span>
+        <span>回合: <strong id="turnCount">1</strong></span>
+      </其他>
+      <其他 班级="chapter-desc" id="stageDesc"></其他>
+    </其他>
+
+    <其他 班级="status-box">
+      <其他 班级="status-row">
+        <span>✨ 信仰值 (Faith):</span>
+        <span 班级="faith-text" id="faithDisplay">50 / 100</span>
+      </其他>
+      <其他 风格="font-size:0.8rem; color:#aaa; margin-bottom:8px;">神迹技能（点击后选择目标格释放）：</其他>
+      <其他 班级="miracle-list">
+        <button 班级="miracle-btn" onclick="prepareMiracle('redsea', 30)">
+          <span>🌊 分开红海 (3x3范围伤害)</span>
+          <span>30 信仰</span>
+        </button>
+        <button 班级="miracle-btn" onclick="prepareMiracle('manna', 25)">
+          <span>🍞 天降吗哪 (全军恢复25HP)</span>
+          <span>25 信仰</span>
+        </button>
+        <button 班级="miracle-btn" onclick="prepareMiracle('fire', 40)">
+          <span>🔥 迦密山天火 (单体巨额伤害)</span>
+          <span>40 信仰</span>
+        </button>
+      </其他>
+    </其他>
+
+    <其他 班级="status-box" id="unitInfoBox">
+      <其他 风格="color:var(--gold); font-weight:bold; margin-bottom:4px;">单位详情</其他>
+      <其他 id="unitDetails" 风格="font-size:0.85rem；color：#bbb；">点击棋盘上的角色查看属性与经文背景。</其他>
+    </其他>
+
+    <button id="endTurnBtn" 风格="填充：10px；字体大小：1rem；背景：var(--crimson)；边框颜色：#ff8c8c；" onclick="endPlayerTurn()">
+      结束我方回合 (结束 转)
+    </button>
+
+    <其他 班级="日志框" id="battleLog"></其他>
+  </其他>
+</其他>
+
+<script>
+// 圣经五大战役关卡数据库（旧约 -> 新约 -> 启示录）
+const 阶段 = [
+  {
+    id: 0,
+    标题: "出埃及记 · 红海之畔",
+    desc: "法老率领埃及战车追兵逼近红海。摩西举起神赐的杖，带领以色列民奋力突围！",
+    [
+      ['沙子','沙子',“水”,“水”,'沙子','沙子','沙子','沙子'],
+      ['沙子','沙子',“水”,“水”,'沙子','沙子','沙子','沙子'],
+      ['沙子','沙子','holy','holy','沙子','沙子','沙子','沙子'],
+      ['沙子','沙子','holy','holy','沙子','沙子','沙子','沙子'],
+      ['沙子','沙子',“水”,“水”,'沙子','沙子','沙子','沙子'],
+      ['沙子','沙子',“水”,“水”,'沙子','沙子','沙子','沙子'],
+      ['沙子','沙子','沙子','沙子','沙子','沙子','沙子','沙子'],
+      ['沙子','沙子','沙子','沙子','沙子','沙子','沙子','沙子']
+    ],
+单位：[
+      { 姓名: "摩西", 图标: "杖", 团队: "玩家", hp: 90, maxHp: 90, atk: 24, 移动: 3, range: 2, lore: "神人摩西，手握神杖，能呼唤神迹分开红海。" },
+      { 姓名: "约书亚", 图标: "⚔️", 团队: "玩家", hp: 100, maxHp: 100, atk: 28, 移动: 3, range: 1, lore: "嫩的儿子约书亚，以色列军队的统帅，英勇善战。" },
+      { 姓名: "希伯来弓手", 图标: "🏹", 团队: "玩家", hp: 70, maxHp: 70, atk: 22, 移动: 3, range: 3, lore: "摆脱奴役的以色列民兵，为自由而战。" },
+      { 姓名: "埃及法老", 图标: "👑", 团队: "enemy", hp: 120, maxHp: 120, atk: 30, 移动: 3, range: 1, lore: "硬着心肠的埃及统治者，誓要追回以色列人。" },
+      { 姓名: "埃及战车", 图标: "🐎", 团队: "enemy", hp: 85, maxHp: 85, atk: 26, 移动: 4, range: 1, lore: "法老精锐的铁战车部队，机动力极强。" },4, range: 1, lore: "法老精锐的铁战车部队，机动力极强。" },
+{name："埃及枪兵"，图标：“🔱”，队伍：“敌人”，血量：80，最大血量：80，攻击：20，移动：3，范围：1，传说：”装备青铜长矛的法老禁卫军。"}{ name: "埃及枪兵", icon: "🔱", team: "enemy", hp: 80, maxHp: 80, atk: 20, move: 3, range: 1, lore: "装备青铜长矛的法老禁卫军。" }name："埃及枪兵"，图标：“🔱”，队伍：“敌人”，血量：80，最大血量：80，攻击：20，移动：3，范围：1，传说：”装备青铜长矛的法老禁卫军。"}{ 姓名: "埃及枪兵", 图标: "🔱", 团队: "enemy", hp: 80, maxHp: 80, atk: 20, 移动: 3, range: 1, lore: "装备青铜长矛的法老禁卫军。" }name："埃及枪兵"，图标：“🔱”，队伍：“敌人”，血量：80，最大血量：80，攻击：20，移动：3，范围：1，传说：”装备青铜长矛的法老禁卫军。"}{ name: "埃及枪兵", icon: "🔱", team: "enemy", hp: 80, maxHp: 80, atk: 20, 移动: 3, range: 1, lore: "装备青铜长矛的法老禁卫军。" }name："埃及枪兵"，图标：“🔱”，队伍：“敌人”，血量：80，最大血量：80，攻击：20，移动：3，范围：1，传说：”装备青铜长矛的法老禁卫军。"}name：，图标：“🔱”，队伍：“敌人”，血量：80，最大血量：80，攻击：20，移动：3，范围：1，传说：”装备青铜长矛的法老禁卫军。name: "埃及枪兵", 图标: "🔱", 团队: "enemy", hp: 80, maxHp: 80, atk: 20, 移动: 3, range: 1, lore: "装备青铜长矛的法老禁卫军。" }
+    ],
+职位：[职位：[[职位: [
+      {x: 1, y: 3}, {x: 1, y: 2}, {x: 0, y: 4},{x: 1, y: 3}, {x: 1, y: 2}, {x: 0, y: 4},
+      {x: 6, y: 3}, {x: 6, y: 1}, {x: 5, y: 5}{x: 6, y: 3}, {x: 6, y: 1}, {x: 5, y: 5}
+    ]
+  },
+  {
+    id: 1,id: 1,
+标题：“”士师记·基甸三百勇士"，title: "士师记 · 基甸三百勇士","，title: "士师记 · 基甸三百勇士",
+    desc: "米甸联军如蝗虫般布满山谷。基甸仅率三百勇士，手持号角与火把夜袭敌营！",desc: "米甸联军如蝗虫般布满山谷。基甸仅率三百勇士，手持号角与火把夜袭敌营！",
+地形：[地形：[[地形：[
+      ['plain','rock','plain','plain','plain','rock','plain','plain'],['plain','rock','plain','plain','plain','rock','plain','plain'],
+      ['plain','plain','plain','holy','plain','plain','plain','plain'],['plain','plain','plain','holy','plain','plain','plain','plain'],
+      ['rock','plain','plain','plain','plain','plain','rock','plain'],['rock','plain','plain','plain','plain','plain','rock','plain'],
+      ['plain','plain','plain','plain','plain','plain','plain','plain'],['plain','plain','plain','plain','plain','plain','plain','plain'],
+      ['plain','plain','plain','plain','plain','plain','plain','plain'],['plain','plain','plain','plain','plain','plain','plain','plain'],
+      ['plain','rock','plain','plain','plain','plain','rock','plain'],['plain','rock','plain','plain','plain','plain','rock','plain'],
+      ['plain','plain','plain','holy','plain','plain','plain','plain'],['plain','plain','plain','holy','plain','plain','plain','plain'],
+      ['plain','plain','rock','plain','plain','rock','plain','plain']['plain','plain','rock','plain','plain','rock','plain','plain']
+    ],
+单位：[单位: [[单位: [
+{name："士师基甸"，图标：“🎺”，队伍：“玩家”，hp:95，maxhp:95，atk:28，移动：4，范围：2，lore：大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。"}，{名称：“”士师基甸"，icon: "🎺", 团队: "播放器", hp: 95, maxHp: 95, atk: 28, 移动: 4, range: 2, lore: "大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。" },name："士师基甸"，图标：“🎺”，队伍：“玩家”，hp:95，maxhp:95，atk:{name："三百精兵·甲"，图标："🔥"，队伍："玩家"，HP:85，maxhp:85，atk:25，移动：4，范围：1，传说：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，{name："三百精兵·甲"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，，移动：4，范围：2，lore：大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。"}，{ 姓名: "士师基甸", 图标: "🎺", 团队: "玩家"，hp:95，maxhp:95，atk:28，移动：4，范围：2，lore："大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。" },，图标：“🎺”，队伍：“玩家”，hp:95，maxhp:95，atk:{name："三百精兵·甲"，图标："🔥"，队伍："玩家"，HP:85，maxhp:85，atk:{name："三百精兵·甲"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:{name："三百精兵·乙"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动"，图标："🔥"，队伍："玩家玩家"，HP:85，maxhp:85，atk:25，移动：4，范围：1，传说：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，{name："三百精兵·甲"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，，移动：4，范围：2，lore：大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。"}，{ 姓名: "士师基甸", 图标: "🎺", 团队: "玩家"，hp:95，maxhp:95，atk:28，移动：4，范围：2，lore："大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。" },，图标：“🎺”，队伍：“玩家”，hp:95，maxhp:95，atk:{name："三百精兵·甲"，图标："🔥"，队伍："玩家"，HP:85，maxhp:85，atk:{name："三百精兵·甲"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:{name："三百精兵·乙"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动"，图标："🔥"，队伍："玩家"，HP:85，maxhp:85，atk:25，移动：4，范围：1，传说：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，{name："三百精兵·甲"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，，移动：4，范围：2，lore：大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。"}，{ 姓名: "士师基甸", 图标: "🎺", 团队: "玩家"，hp:95，maxhp:95，atk:28，移动：4，范围：2，lore："大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。" },，图标：“🎺”，队伍：“玩家”，hp:95，maxhp:95，atk:{name："三百精兵·甲"，图标："🔥"，队伍："玩家"，HP:85，maxhp:85，atk:{name："三百精兵·甲：4，范围：1，lore：以寡敌众的以色列精锐战士。"}，{ 姓名: "三百精兵·乙", 图标: "🔥", 团队: "玩家"，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore："以寡敌众的以:28，移动：4，范围：2，lore："大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。" },，图标：“🎺”，队伍：“玩家”，hp:95，maxhp:95，atk:{name："三百精兵·甲"，图标："🔥"，队伍："玩家"，HP:85，maxhp:85，atk:{name："三百精兵·甲：4，范围：1，lore：以寡敌众的以色列精锐战士。"}，{ 姓名: "三百精兵·乙", 图标: "🔥", 团队: "玩家"，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore："以寡敌众的以:色列精锐战士。" },，移动：4，范围：1，lore：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，{ 姓名: "三百精兵·甲", 图标: "🔥", 团队: "播放器"，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore："用手捧水舔饮的警醒勇士，高举火把夜袭。" },，移动：4，范围：1，传说：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，{name："三百精兵·甲"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，，移动：4，范围：2，lore：大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。"}，{ 姓名: "士师基甸", 图标: "🎺", 团队: "播放器"，hp:95，maxhp:95，atk:28，移动：4，范三百精兵·乙"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：以寡敌众的以色列精锐战士。"}，{ 姓名: "三百精兵·乙", 图标: "🔥", 团队: "播放器"，hp:，移动：4，范围：1，lore："以寡敌众的以色列精锐战士。" },，移动：4，范围：1，lore：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，{ 姓名: "三百精兵·甲", 图标: "🔥", 团队: "播放器"，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore："用手捧水舔饮的警醒勇士，高举火把夜袭。" },，移动：4，范围：1，传说：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，{name："三百精兵·甲"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，，移动：4，范围：2，lore：大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。"}，{ 姓名: "士师基甸", 图标: "🎺", 团队: "播放器"，hp:95，maxhp:95，atk:28，移动：4，范三百精兵·乙"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：以寡敌众的以色列精锐战士。"}，{ 姓名: "三百精兵·乙", 图标: "🔥", 团队: "播放器"，hp:，{name："三百精兵·甲"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，，移动：4，范围：2，lore：大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。"}，{ 姓名: "士师基甸", 图标: "🎺", 团队: "玩家"，hp:95，maxhp:95，atk:28，移动：4，范三百精兵·乙"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：以寡敌众的以色列精锐战士。"}，{ 姓名: "三百精兵·乙", 图标: "🔥", 团队: "玩家"，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore："以寡敌众的以色列精锐战士。" },，移动：4，范围：1，lore：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，{ 姓名: "三百精兵·甲", 图标: "🔥", 团队: "播放器"，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore："用手捧水舔饮的警醒勇士，高举火把夜袭。" },，移动：4，范围：1，传说：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，{name："三百精兵·甲"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，，移动：4，范围：2，lore：大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。"}，{ 姓名: "士师基甸", 图标: "🎺", 团队: "玩家"，hp:95，maxhp:95，atk:28，移动：4，范围：2，lore："大能的勇士，吹响号角击碎瓶子，令敌军自相践踏。" },
+{name："三百精兵·甲"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:{name："三百精兵·乙"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：以寡敌众的以色列精锐战士。"}，{ name: "三百精兵·乙", icon: "🔥", team: "播放器"，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore："以寡敌众的以色列精锐战士。" },，移动：4，范围：1，lore：用手捧水舔饮的警醒勇士，高举火把夜袭。"}，{ 姓名: "三百精兵·甲", 图标: "🔥", 团队: "玩家"，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore："用手捧水舔饮的警醒勇士，高举火把夜袭。" },，{ 姓名: "三百精兵·甲", 图标: "🔥", 团队: "玩家"，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore："用手捧水舔饮的警醒勇士，高举火把夜袭。" },
+name："三百精兵·乙"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore：以寡敌众的以色列精锐战士。"{"三百精兵·乙"，图标：“🔥”，队伍：“玩家”，hp:85，maxhp:85，atk:，{ name: "三百精兵·乙", icon: "🔥", team: "播放器"，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore："以寡敌众的以色列精锐战士。" },，移动：4，范围：1，lore：以寡敌众的以色列精锐战士。"}，{ 姓名: "三百精兵·乙", 图标: "🔥", 团队: "玩家"，hp:85，maxhp:85，atk:25，移动：4，范围：1，lore："以寡敌众的以色列精锐战士。" },
